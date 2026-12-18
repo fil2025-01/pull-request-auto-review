@@ -59,7 +59,7 @@ def candidates() -> list[str]:
 
 
 def pr_view(repo: str, number: int) -> dict:
-    fields = "number,title,body,author,headRefName,headRefOid,baseRefName,isDraft,mergeable,additions,deletions,files,reviewRequests,url"
+    fields = "number,state,title,body,author,headRefName,headRefOid,baseRefName,isDraft,mergeable,additions,deletions,files,reviewRequests,url"
     return gh_json(["pr", "view", str(number), "-R", repo, "--json", fields])
 
 

@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import argparse
-import datetime as dt
 import sys
 
 from . import config, github
 from .cleanup import prune
 from .config import CONFIG, MARKER_RE, PAUSE_FILE
 from .passes import recheck_pass, review_pass
-from .state import acquire_lock, load_state, release_lock, save_state
+from .state import acquire_lock, load_state, mark_not_waiting, now_utc, release_lock, save_state, sync_waiting
 from .util import log, notify
 
 
@@ -22,6 +21,12 @@ def signature(pr: dict, threads: list[dict], requested: bool) -> str:
 def process(key: str, state: dict, force: bool) -> bool:
     repo, number = key.split("#")
     pr = github.pr_view(repo, int(number))
+    if pr["state"] != "OPEN":
+        # Reached through --pr (the search only returns open PRs): nothing to review any more.
+        log(f"{key}: {pr['state'].lower()}, skipping")
+        if key in state:
+            mark_not_waiting(state[key])
+        return False
     if pr["isDraft"] or pr["author"]["login"] == config.ME:
         return False
     entry = state.setdefault(key, {})
@@ -52,7 +57,7 @@ def process(key: str, state: dict, force: bool) -> bool:
         log(f"{key}: RECHECK {last_sha[:8]} → {pr['headRefOid'][:8]}, {len(threads)} open thread(s)")
         recheck_pass(key, pr, entry, last_sha, threads)
     entry["signature"] = sig
-    entry["last_run"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    entry["last_run"] = now_utc()
     return True
 
 
@@ -84,6 +89,8 @@ def main() -> int:
             return 1
         state = load_state()
         keys = [opts.pr] if opts.pr else github.candidates()
+        if not opts.pr:
+            sync_waiting(state, keys)
         try:
             prune(None if opts.pr else keys)
         except Exception as exc:  # housekeeping must never block reviews
