@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import shutil
 import time
@@ -18,6 +19,26 @@ def save_state(state: dict) -> None:
     tmp = STATE_FILE.with_suffix(".tmp")
     tmp.write_text(json.dumps(state, indent=2, sort_keys=True))
     tmp.replace(STATE_FILE)
+
+
+def now_utc() -> str:
+    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+
+
+def mark_not_waiting(entry: dict) -> None:
+    """Record when a PR stopped waiting on me (merged, closed, or review no longer requested).
+    Readers such as the status report and the dashboard use it to set the PR aside."""
+    entry.setdefault("not_waiting_since", now_utc())
+
+
+def sync_waiting(state: dict, open_keys: list[str]) -> None:
+    """After a full search: PRs in the search are waiting on me, every other PR in state is not."""
+    waiting = set(open_keys)
+    for key, entry in state.items():
+        if key in waiting:
+            entry.pop("not_waiting_since", None)
+        else:
+            mark_not_waiting(entry)
 
 
 def acquire_lock() -> bool:

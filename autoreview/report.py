@@ -131,7 +131,9 @@ def main() -> int:
             continue
         entry = state.get(key, {})
         draft = drafts.get(key)
-        if open_keys is not None and key not in open_keys:
+        # Offline, fall back to what the last full cycle recorded.
+        waiting = key in open_keys if open_keys is not None else not entry.get("not_waiting_since")
+        if not waiting:
             group, text = "closed", ""
         elif key not in state and not draft:
             group, text = "queued", "not reviewed yet"

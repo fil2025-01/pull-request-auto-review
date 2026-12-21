@@ -50,7 +50,7 @@ Read-only and takes a few seconds: it never posts anything and doesn't run Claud
 | Concerns addressed, waiting on GitHub | Nothing open, approval held back by a gate (checks, mergeability) |
 | Seen, nothing to do | Known to the job but it never posted (e.g. reviewed before the job existed) |
 
-If GitHub can't be reached it says so and shows the local data only.
+If GitHub can't be reached it says so and shows the local data only, using `not_waiting_since` in `state.json` to set aside PRs that are no longer waiting on me.
 
 ## Files
 
@@ -80,7 +80,7 @@ Not in git (see `.gitignore`):
 | Path | Purpose |
 | --- | --- |
 | `env` | Secrets, e.g. `export JIRA_API_TOKEN=...` |
-| `state.json` | Per-PR signature, round and last run |
+| `state.json` | Per-PR signature, round, last run, and `not_waiting_since` once a PR is merged, closed or no longer waiting on me |
 | `drafts/` | Every review, reply and approval the job would post, written in all modes |
 | `ctx/` | Context files handed to Claude for each PR |
 | `repos/`, `work/` | Clones of the watched repos and per-PR worktrees |
@@ -141,6 +141,10 @@ Set `mode` in `config.toml`:
 ~/.auto-review/run.sh --pr geekeeasia/value-chain-v2#100      # just this PR
 ~/.auto-review/run.sh --pr geekeeasia/value-chain-v2#100 --force   # ignore saved state
 ```
+
+`--pr` skips a PR that is merged or closed, even with `--force`.
+
+Every full cycle marks PRs that dropped out of the GitHub search (merged, closed, or review no longer requested) with `not_waiting_since` in `state.json`, and clears it if a PR comes back. Other tools, such as the dashboard, read it to hide those PRs.
 
 - **Pause:** `touch ~/.auto-review/PAUSE` (remove it to resume).
 - **Stop:** `launchctl unload ~/Library/LaunchAgents/com.fil.auto-review.plist`.
