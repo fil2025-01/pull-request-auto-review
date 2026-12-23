@@ -19,6 +19,10 @@ Every 10 minutes launchd runs `run.sh`, which loads `env` and runs one cycle of 
 
 After `max_rounds` rounds the job stops acting on a PR and sends one macOS notification (only once per PR, however often the PR changes afterwards). It also notifies on errors, on `needs_human` threads, and when an approval is ready (in `comment-only` mode) or posted.
 
+If GitHub won't return a PR's diff because it's over its 20,000-line limit, the job skips the PR and sends one notification per head commit, so you can review it by hand. It tries again after the next push.
+
+GitHub reads are retried twice (after 5 and 20 seconds) when the connection drops or times out, so short network blips don't show up as errors. Writes (reviews, replies, resolves) are never retried, so nothing is posted twice.
+
 Claude runs with read-only tools (`Read`, `Grep`, `Glob`, and `git log/show/diff/blame`). PR content is treated as untrusted input in both prompts.
 
 ## How comments read
