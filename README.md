@@ -79,6 +79,8 @@ If GitHub can't be reached it says so and shows the local data only, using `not_
 | `config.toml` | Mode, repos, model, budgets and limits |
 | `prompts/` | Review and recheck prompts sent to Claude |
 | `schemas/` | JSON schemas Claude's output must match |
+| `tests/` | Unit tests for the parts that don't need GitHub or Claude (see Tests) |
+| `.github/workflows/tests.yml` | Runs the tests on every push and pull request |
 
 Not in git (see `.gitignore`):
 
@@ -157,3 +159,22 @@ Every full cycle marks PRs that dropped out of the GitHub search (merged, closed
 - **Logs:** `tail -f ~/.auto-review/logs/$(date +%F).log`.
 
 Only one run at a time: a `lock/` directory guards the cycle and is taken over if it's older than 30 minutes.
+
+## Tests
+
+```sh
+cd ~/.auto-review
+python3 -m unittest            # all tests, a fraction of a second
+python3 -m unittest -v tests.test_report   # one file, listing each test
+```
+
+They use only Python's standard library, so there's nothing to install. They never call GitHub or Claude and never touch `state.json`, `drafts/` or `lock/`: `gh` is faked and files go to a temporary folder.
+
+| File | Covers |
+| --- | --- |
+| `tests/test_payloads.py` | What gets posted: line placement, comment and reply text, review and approval bodies, the round marker |
+| `tests/test_report.py` | How `review-status` groups PRs (`classify()`), and its log and draft readers |
+| `tests/test_github.py` | `gh` retries, paginated JSON, oversized diffs, and the candidate and review filters |
+| `tests/test_state.py` | `state.json`, the "not waiting on me" marks and the run lock |
+
+GitHub Actions runs them on every push and pull request (`.github/workflows/tests.yml`).
