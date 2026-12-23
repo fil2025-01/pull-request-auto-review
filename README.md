@@ -14,7 +14,7 @@ Every 10 minutes launchd runs `run.sh`, which loads `env` and runs one cycle of 
 4. **Recheck pass** (I've reviewed before). Skipped without running Claude when there's no new commit, no author reply and no new review request. Otherwise runs `prompts/recheck.md` against my open threads and the changes since my last review. Claude reads the author's replies first (some changes are intentional), then gives each thread a verdict (`addressed`, `pushback_accepted`, `not_addressed`, `needs_human`), and the thread is resolved or left open. It stays quiet unless something calls for a response:
    - A thread gets a reply only when the author replied last and the reply needs an answer (a question, or a claim that doesn't hold). "Done", "thanks" or an explanation it accepts gets no reply.
    - When the author confirms or decides a point with specific evidence the job can't check from the PR (another repo, staging), and nothing it can see says otherwise, it accepts it and resolves the thread instead of asking again. `needs_human` is kept for points nobody has settled.
-   - The "Nth round of review" header, with one line saying why it isn't approved yet, is posted only when the author has requested my review again.
+   - One line saying why it isn't approved yet is posted only when the author has requested my review again. If there's nothing to say, nothing is posted.
    - New problems in the changes are always posted as new findings.
 5. **Approve** when no blocking (`must-fix`/`should-fix`) threads remain and the gates pass: not a draft, under `max_changed_lines`, and no merge conflicts. With `wait_for_checks = true` the CI checks must be green too; with `false` (the current setting) it approves as soon as every concern is addressed, without waiting for tests. Pending mergeability (or pending checks, when waiting for them) means it tries again next cycle.
 
@@ -30,7 +30,7 @@ Claude runs with read-only tools (`Read`, `Grep`, `Glob`, and `git log/show/diff
 
 Developers read the line comments and little else, so the job keeps everything on the lines: no long review body, and each comment is short. Everything posted is in everyday English: short sentences, common words, and any technical term explained. The prompts ask for this and `autoreview/payloads.py` formats it.
 
-- **Review body:** just `**First round of review:**` (then Second, Third, …). It only holds more when something can't sit on a line: a comment on a line the PR didn't change, or one line on why approval is held back.
+- **Review body:** empty to the reader. It only shows something when it can't sit on a line: a comment on a line the PR didn't change, or one line on why approval is held back. A hidden `<!-- auto-review sha=… round=… -->` marker records the round.
 - **Inline comments:** a plain headline plus `Must fix`, `Should fix` or `Small thing, optional` (and `was already there before this PR` when it predates the PR), then at most three short sentences: what's wrong and what to change. A missed acceptance criterion or a before-release step that needs action is also posted on the line it's most about.
 - **Thread replies:** `Fixed`, `Not fixed yet`, `OK, no change needed` or `Needs a person to decide`, then one or two sentences.
 - **Not posted:** Claude's summary, the per-requirement check and release notes are kept for me as `notes` in the draft under `drafts/`.
