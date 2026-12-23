@@ -115,12 +115,13 @@ def recheck_pass(key: str, pr: dict, entry: dict, last_sha: str, threads: list[d
     elif verdict == "wait" and not out["new_findings"]:
         log(f"{key}: threads settled, waiting on {', '.join(reasons)}")
         entry["pending_approval"] = True
-    elif rerequested:
-        # The author asked for another look: one line on where things stand, the rest is in the threads.
-        still = f"Not approving yet: {', '.join(reasons)}." if reasons else ""
-        draft["review"] = review_payload(pr, round_no, *split_findings(out["new_findings"], diff), note=still)
-    elif out["new_findings"]:
-        draft["review"] = review_payload(pr, round_no, *split_findings(out["new_findings"], diff))
+    else:
+        # New findings go on their lines. When the author asked for another look, add one line on why
+        # it isn't approved; the rest is in the threads. With neither, post nothing: the review would
+        # look empty now that it has no header.
+        still = f"Not approving yet: {', '.join(reasons)}." if rerequested and reasons else ""
+        if still or out["new_findings"]:
+            draft["review"] = review_payload(pr, round_no, *split_findings(out["new_findings"], diff), note=still)
     if human:
         notify("needs you", f"{key}: {len(human)} thread(s) need your call")
     apply(key, pr, draft)
