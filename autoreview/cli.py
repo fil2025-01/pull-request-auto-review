@@ -18,6 +18,17 @@ def signature(pr: dict, threads: list[dict], requested: bool) -> str:
     return f"{CONFIG['mode']}|{pr['headRefOid']}|{last_reply}|{int(requested)}"
 
 
+def skip_large_diff(key: str, pr: dict, entry: dict, sig: str) -> bool:
+    """GitHub won't return the diff. The same head hits the same limit every cycle, so save the
+    signature and alert once per head instead of every 10 minutes."""
+    entry["signature"] = sig
+    log(f"{key}: diff too large for GitHub at {pr['headRefOid'][:8]}, skipping")
+    if entry.get("diff_too_large") != pr["headRefOid"]:
+        entry["diff_too_large"] = pr["headRefOid"]
+        notify("needs you", f"{key}: the diff is over GitHub's 20,000-line limit; review it by hand")
+    return False
+
+
 def process(key: str, state: dict, force: bool) -> bool:
     repo, number = key.split("#")
     pr = github.pr_view(repo, int(number))
@@ -40,7 +51,10 @@ def process(key: str, state: dict, force: bool) -> bool:
     pending = entry.pop("pending_approval", None)
     if not reviews:
         log(f"{key}: REVIEW at {pr['headRefOid'][:8]}")
-        review_pass(key, pr, entry)
+        try:
+            review_pass(key, pr, entry)
+        except github.DiffTooLarge:
+            return skip_large_diff(key, pr, entry, sig)
     else:
         last = reviews[-1]
         marker = MARKER_RE.search(last.get("body") or "")
@@ -55,7 +69,11 @@ def process(key: str, state: dict, force: bool) -> bool:
             entry["signature"] = sig
             return False
         log(f"{key}: RECHECK {last_sha[:8]} → {pr['headRefOid'][:8]}, {len(threads)} open thread(s)")
-        recheck_pass(key, pr, entry, last_sha, threads)
+        try:
+            recheck_pass(key, pr, entry, last_sha, threads)
+        except github.DiffTooLarge:
+            return skip_large_diff(key, pr, entry, sig)
+    entry.pop("diff_too_large", None)
     entry["signature"] = sig
     entry["last_run"] = now_utc()
     return True
