@@ -29,14 +29,6 @@ VERDICT_WORDS = {
     "not_addressed": "Not fixed yet",
     "needs_human": "Needs a person to decide",
 }
-ORDINALS = ["First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth", "Ninth", "Tenth"]
-
-
-def header(round_no: int) -> str:
-    """E.g. '**First round of review:**'."""
-    if 0 < round_no <= len(ORDINALS):
-        return f"**{ORDINALS[round_no - 1]} round of review:**"
-    return f"**Review round {round_no}:**"
 
 
 def comment_body(finding: dict) -> str:
@@ -74,22 +66,20 @@ def marker(pr: dict, round_no: int) -> str:
 
 
 def review_payload(pr: dict, round_no: int, inline: list[dict], outside: list[dict], note: str = "") -> dict:
-    """A review whose body is only the header, plus whatever can't sit on a line: comments on lines
-    this PR didn't change, and a one-line note (e.g. why approval is held back)."""
-    body = [header(round_no)]
-    if note:
-        body += ["", note]
-    if outside:
-        body += [""] + [f"- `{f['path']}:{f['line']}`: {comment_body(f)}" for f in outside]
-    body += ["", marker(pr, round_no)]
+    """A review whose visible body holds only what can't sit on a line: a one-line note (e.g. why
+    approval is held back) and comments on lines this PR didn't change. The hidden marker is always
+    there; it records the round for the next run."""
+    body = [note] if note else []
+    body += [f"- `{f['path']}:{f['line']}`: {comment_body(f)}" for f in outside]
+    body.append(marker(pr, round_no))
     return {
         "commit_id": pr["headRefOid"],
         "event": "COMMENT",
-        "body": "\n".join(body),
+        "body": "\n\n".join(body),
         "comments": [{"path": f["path"], "line": f["line"], "side": "RIGHT", "body": comment_body(f)} for f in inline],
     }
 
 
 def approval(pr: dict, round_no: int, note: str) -> dict:
-    body = f"{header(round_no)}\n\n{note}\n\n{marker(pr, round_no)}"
+    body = f"{note}\n\n{marker(pr, round_no)}"
     return {"commit_id": pr["headRefOid"], "event": "APPROVE", "body": body}
